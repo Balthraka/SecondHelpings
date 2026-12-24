@@ -1,0 +1,28 @@
+name = "secondhelpings-api"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+# Private mode: an email that is not already in `users` gets 403 not_invited. Moving to open sign-ups later means
+# "true" here, plus a per-user storage cap and public legal pages.
+ALLOW_SIGNUPS = "false"
+# Exact origins only, comma separated. Never "*". No localhost: test on the deployed Worker with a throwaway public page.
+ALLOWED_ORIGINS = "https://YOUR-NAME.github.io"
+# Public identifier (not a secret). Fill in after creating the Google Cloud project and client.
+GOOGLE_CLIENT_ID = ""
+# Microsoft is built into the core but hidden while this is empty. Second Helpings is Google-only.
+MS_CLIENT_ID = ""
+# Session lifetime in days (core default is 30).
+SESSION_DAYS = "7"
+
+# Worker logs (errors and requests) in the Cloudflare dashboard, so a 500 leaves something to look at.
+[observability]
+enabled = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "secondhelpings"
+# Fill in after `npx wrangler d1 create secondhelpings`.
+database_id = "REPLACE_WITH_ID_FROM_wrangler_d1_create"
