@@ -6,7 +6,7 @@ API = '/tmp/bt/api'; LIBS = '/tmp/bt/libs/node_modules'
 PAGE_URL = 'http://localhost:8791/'
 PORT = 8790
 import atexit
-proc = subprocess.Popen(['node', 'scripts/local-worker.mjs', '--port', str(PORT), '--origin', 'http://localhost:8791'], cwd=API, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+proc = subprocess.Popen(['node', 'scripts/local-worker.mjs', '--port', str(PORT), '--origin', 'http://localhost:8791'], cwd=API, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=(os.name != 'nt'))
 info = None
 t0 = time.time()
 while time.time() - t0 < 120:
@@ -15,7 +15,10 @@ while time.time() - t0 < 120:
     if not line and proc.poll() is not None: break
 if not info:
     print('worker did not start'); proc.kill(); sys.exit(2)
-atexit.register(lambda: proc.kill())
+def stop():
+    try: os.killpg(proc.pid, 9) if os.name != 'nt' else proc.kill()    # the worker runtime is a child process: stop it too, or the next run meets the old database
+    except ProcessLookupError: pass
+atexit.register(stop)
 TOKEN = info['token']; BASE = info['base']
 html = open(API + '/web/index.html', encoding='utf8').read()
 html = html.replace("'__API_BASE__'", f"'{PAGE_URL}api'").replace("'__GOOGLE_CLIENT_ID__'", "'123456789-test.apps.googleusercontent.com'").replace("'__LEGAL_URL__'", "'https://YOUR-NAME.github.io/SecondHelpings/legal/'")
@@ -93,6 +96,20 @@ with sync_playwright() as p:
     page.wait_for_selector('article:has-text("Chicken curry")', timeout=15000)
     check('"Put back" returns it to the list', True)
 
+    # ── 3b. moving between freezer and fridge: a freezer (taste) date must not follow food into the fridge ──
+    ed = lambda: (page.click('button[aria-label="Edit Chicken curry"]'), page.wait_for_selector('#lf-name'))
+    save = lambda: (page.click('button[type=submit]:has-text("Save")'), page.wait_for_selector('#lf-name', state='detached'))
+    ed(); page.click('[role=radio]:has-text("Freezer")')
+    check('fridge → freezer: best-by becomes 4 months', page.input_value('#lf-eat') == '2027-04-20', page.input_value('#lf-eat'))
+    page.click('[role=radio]:has-text("Fridge")')
+    check('back to where it was: the original date returns', page.input_value('#lf-eat') == '2026-12-25', page.input_value('#lf-eat'))
+    page.click('[role=radio]:has-text("Freezer")'); page.fill('#lf-made', '2026-11-21'); save()
+    ed(); page.click('[role=radio]:has-text("Fridge")')
+    check('freezer → fridge: eat-by is 4 days from TODAY, not the freezer date', page.input_value('#lf-eat') == '2026-12-25' and 'counts from today' in text(page), page.input_value('#lf-eat'))
+    page.fill('#lf-eat', '2026-12-23'); page.click('[role=radio]:has-text("Elsewhere")'); page.click('[role=radio]:has-text("Fridge")')
+    check('a date the person picked is never replaced', page.input_value('#lf-eat') == '2026-12-23', page.input_value('#lf-eat'))
+    save()
+
     # ── 4. edit form: a change made elsewhere is a conflict that keeps what was typed ──
     page.click('button[aria-label="Edit Chicken curry"]'); page.wait_for_selector('#lf-name')
     ctx2 = setup(browser.new_context(timezone_id='Australia/Melbourne', viewport={'width': 400, 'height': 800}))
@@ -105,6 +122,42 @@ with sync_playwright() as p:
     page.click('button[type=submit]:has-text("Save again")'); page.wait_for_selector('article:has-text("My own edit")', timeout=15000)
     check('"Save again" replaces the other change', True)
     ctx2.close()
+
+    # ── 4b. Undo on "Ate one", quick Freeze, and the place filter ──
+    art = lambda n: page.locator(f'article:has-text("{n}")')
+    def add(name, where='Fridge', eat=None, made=None, extra=0):
+        page.click('[aria-label="Add a leftover"]'); page.fill('#lf-name', name); page.click(f'[role=radio]:has-text("{where}")')
+        for _ in range(extra): page.click('[aria-label="One more portion"]')
+        if made: page.fill('#lf-made', made)
+        if eat: page.fill('#lf-eat', eat)
+        page.click('button[type=submit]:has-text("Save")'); page.wait_for_selector('#lf-name', state='detached')
+    check('one place only: no filter shown', page.locator('.chips').count() == 0)
+    add('Pasta bake', extra=1)                                                    # 3 portions
+    art('Pasta bake').locator('button:has-text("Ate one")').click(); page.wait_for_selector('text=Pasta bake: 2 left.')
+    art('Pasta bake').locator('button:has-text("Ate one")').click(); page.wait_for_selector('text=Pasta bake: 1 left.')
+    page.click('.toast button:has-text("Undo")'); page.wait_for_timeout(800)
+    check('"Ate one" twice then Undo: only the last tap comes back (3 → 1 → 2)', '2 portions' in art('Pasta bake').inner_text(), art('Pasta bake').inner_text())
+    art('Pasta bake').locator('button:text-is("Freeze")').click(); page.wait_for_selector('text=moved to the freezer')
+    check('Freeze: moves it, with a 4-month best-by date and no Freeze button', 'Freezer' in art('Pasta bake').inner_text() and '120 days' in art('Pasta bake').inner_text() and art('Pasta bake').locator('button:text-is("Freeze")').count() == 0, art('Pasta bake').inner_text())
+    page.click('.toast button:has-text("Undo")'); page.wait_for_timeout(800)
+    check('Undo puts it back in the fridge with its old date', 'Fridge' in art('Pasta bake').inner_text() and '4 days' in art('Pasta bake').inner_text())
+    art('Pasta bake').locator('button:text-is("Freeze")').click(); page.wait_for_timeout(800)
+    add('Old rice', eat='2026-12-20', made='2026-12-15')
+    check('food past its fridge date has no Freeze button', 'past' in art('Old rice').inner_text() and art('Old rice').locator('button:text-is("Freeze")').count() == 0)
+    page.click('button[aria-label="Edit Old rice"]'); page.click('[role=radio]:has-text("Freezer")')
+    check('moving it in the form warns that freezing does not make it safe', 'does not make it safe again' in text(page))
+    page.keyboard.press('Escape')
+    chip = lambda n: page.locator(f'.chip:has-text("{n}")')
+    check('filter shows only the places in use, with counts', [c.strip() for c in page.locator('.chip').all_inner_texts()] == ['All 3', '❄️ Fridge 2', '🧊 Freezer 1'], page.locator('.chip').all_inner_texts())
+    chip('Freezer').click()
+    check('Freezer filter shows only freezer items', page.locator('article').count() == 1 and 'Pasta bake' in text(page))
+    add('Bread rolls', where='Fridge')
+    check('adding something the filter would hide goes back to All', page.locator('article').count() == 4 and chip('All').get_attribute('aria-pressed') == 'true')
+    chip('Freezer').click(); art('Pasta bake').locator('button:has-text("Bin it")').click(); page.wait_for_timeout(500)
+    check('last item of the filtered place gone: back to the full list, filter hidden', page.locator('article').count() == 3 and page.locator('.chips').count() == 0)
+    page.reload(); page.wait_for_selector('article', timeout=20000)
+    check('all of it was saved on the server', page.locator('article').count() == 3)
+    for n in ['Old rice', 'Bread rolls']: art(n).locator('button:has-text("Bin it")').click(); page.wait_for_timeout(500)
 
     # ── 5. people: invite and cancel ──
     page.click('[aria-label="People and household settings"]'); page.wait_for_selector('#inv-email')
@@ -125,6 +178,38 @@ with sync_playwright() as p:
     page.unroute(PAGE_URL + 'api/households/*/leftovers/*', block)
     page.wait_for_function("!document.body.innerText.includes('not saved yet')", timeout=15000)
     check('connection back: the change is sent by itself (retry after 5 s) and the banner goes', True)
+    # ── 6b. a second household from the menu at the top ──
+    sel = page.locator('select[aria-label="Household"]')
+    page.route(PAGE_URL + 'api/households/*/leftovers/*', slow)
+    page.click('[aria-label="Add a leftover"]'); page.fill('#lf-name', 'Soup'); [page.click('[aria-label="One more portion"]') for _ in range(3)]
+    page.click('button[type=submit]:has-text("Save")'); page.wait_for_selector('article:has-text("Soup")', timeout=15000)
+    sel.select_option('+new'); page.wait_for_selector('#hh-new')
+    check('menu: "+ New household" opens the form, and the menu still names the current household', sel.input_value() != '+new' and sel.evaluate('s => s.selectedOptions[0].text') == 'Test Flat')
+    page.keyboard.press('Escape'); page.wait_for_selector('#hh-new', state='detached')
+    check('closing the form without creating changes nothing', sel.locator('option').count() == 2 and 'Soup' in text(page))
+    sel.select_option('+new'); page.fill('#hh-new', 'Beach House'); page.click('button:has-text("Create household")')
+    page.wait_for_selector('text=Nothing waiting', timeout=15000); page.wait_for_selector('#hh-new', state='detached')
+    check('second household created, opened, and starts empty', sel.evaluate('s => s.selectedOptions[0].text') == 'Beach House' and 'Soup' not in text(page))
+    sel.select_option(label='Test Flat'); page.wait_for_selector('article:has-text("Soup")', timeout=15000)
+    # Taps and switch run inside the page with slow saves, so the second save is really still queued when the household changes.
+    page.evaluate("""async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), real = window.fetch;
+      window.fetch = async (u, o) => { if (o && o.method === 'PUT') await wait(700); return real(u, o); };
+      const btn = () => [...document.querySelectorAll('article')].find(a => a.innerText.includes('Soup')).querySelector('.btn-primary');
+      btn().click(); await wait(60); btn().click(); await wait(60);
+      const s = document.querySelector('select[aria-label="Household"]');
+      s.value = [...s.options].find(o => o.text === 'Beach House').value; s.dispatchEvent(new Event('change', { bubbles: true }));
+      await wait(3000); window.fetch = real;
+    }""")
+    check('switched to the other household', sel.evaluate('s => s.selectedOptions[0].text') == 'Beach House')
+    sel.select_option(label='Test Flat'); page.wait_for_selector('article:has-text("Soup")', timeout=15000)
+    check('two quick taps then switching household: both taps were saved (5 → 3)', '3 portions' in page.inner_text('article:has-text("Soup")'), page.inner_text('article:has-text("Soup")'))
+    page.unroute(PAGE_URL + 'api/households/*/leftovers/*', slow)
+    for i in range(3): sel.select_option('+new'); page.fill('#hh-new', f'House {i}'); page.click('button:has-text("Create household")'); page.wait_for_selector('#hh-new', state='detached')
+    sel.select_option('+new'); page.fill('#hh-new', 'One too many'); page.click('button:has-text("Create household")'); page.wait_for_selector('text=up to 5 households', timeout=15000)
+    check('a sixth household is refused with the reason, and the typed name is kept', page.input_value('#hh-new') == 'One too many')
+    page.keyboard.press('Escape'); sel.select_option(label='Beach House'); page.reload(); page.wait_for_selector('select[aria-label="Household"]', timeout=20000)
+    check('a reload opens the household used last', sel.evaluate('s => s.selectedOptions[0].text') == 'Beach House')
     page.close()
 
     # ── 7. first load fails: says so instead of showing an empty list ──
@@ -140,6 +225,11 @@ with sync_playwright() as p:
     pg = ctx4.new_page(); pg.goto(PAGE_URL); pg.wait_for_selector('text=Your session has ended', timeout=30000)
     check('a 401 signs out with "Your session has ended"', 'Second Helpings' in text(pg))
     ctx4.close()
+
+    # ── 8b. opened as a home-screen app: the sign-in screen says what to do if Google gets stuck ──
+    ctx5 = browser.new_context(viewport={'width': 400, 'height': 800}); setup(ctx5); ctx5.add_init_script("localStorage.clear(); Object.defineProperty(navigator, 'standalone', { value: true });")
+    pg = ctx5.new_page(); pg.goto(PAGE_URL); pg.wait_for_selector('text=Know what is in the fridge', timeout=30000)
+    check('home-screen app: sign-in help is shown', 'open Second Helpings in your normal browser' in text(pg)); ctx5.close()
 
     # ── 9. delete my data: real clicks ──
     page = ctx.new_page(); dreqs = []; page.on('request', lambda r: dreqs.append((r.method, r.url)) if r.method == 'DELETE' and r.url.endswith('/me') else None)
@@ -160,5 +250,5 @@ with sync_playwright() as p:
     check('after deleting, the old session no longer works', subprocess.run(['curl', '-s', '-o', '/dev/null', '-w', '%{http_code}', '-H', 'Authorization: Bearer ' + TOKEN, BASE + '/me'], capture_output=True, text=True).stdout == '401')
     browser.close()
 
-proc.terminate()
+stop()
 print(f'\n{passed} passed, {len(fails)} failed'); sys.exit(1 if fails else 0)

@@ -75,3 +75,14 @@ test('suggested days, the form hint and the About text agree, and temperatures a
   assert.ok(!/°F|Fahrenheit/.test(page), 'Celsius only');
   assert.ok(!/FSANZ|NSW Food|Victorian Department/.test(page), 'USDA sources only');
 });
+
+test('home-screen icon: the files the page and the manifest name exist, and it opens in a normal browser tab (Google sign-in popups fail in standalone apps)', () => {
+  const web = new URL('../web/', import.meta.url);
+  const m = JSON.parse(readFileSync(new URL('icons/manifest.webmanifest', web), 'utf8'));
+  assert.equal(m.display, 'browser');
+  assert.ok(!/apple-mobile-web-app-capable/.test(page));
+  const hrefs = [...page.matchAll(/<link rel="(?:apple-touch-icon|manifest)" href="([^"]+)"/g)].map(x => x[1]);
+  assert.equal(hrefs.length, 2);
+  for (const f of [...hrefs, ...m.icons.map(i => 'icons/' + i.src)]) assert.ok(readFileSync(new URL(f, web)).length > 0, f);
+  for (const i of m.icons) { const b = readFileSync(new URL('icons/' + i.src, web)); assert.equal(`${b.readUInt32BE(16)}x${b.readUInt32BE(20)}`, i.sizes, i.src); }
+});

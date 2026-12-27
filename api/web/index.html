@@ -6,6 +6,8 @@
   <meta name="theme-color" content="#FBF6EE" />
   <title>Second Helpings</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍲</text></svg>" />
+  <link rel="apple-touch-icon" href="icons/icon-180.png" />
+  <link rel="manifest" href="icons/manifest.webmanifest" />
   <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.29.15/babel.min.js" integrity="sha384-Ss/vAy5WJ/pgOuQj8fpWo8I/lIbCYJW0kNY8PbhsygEsxmwpdsXz47HC5+sIUypz" crossorigin="anonymous"></script>
@@ -31,6 +33,9 @@
     .tabs { display: flex; gap: 6px; padding: 12px 0 6px; }
     .tab { flex: 1; padding: 9px; border-radius: 10px; border: 1px solid #D8CBB8; background: #fff; font-weight: 600; color: #4F4439; }
     .tab[aria-selected="true"] { background: #2B2118; color: #fff; border-color: #2B2118; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0; }
+    .chip { border-radius: 999px; padding: 6px 12px; min-height: 36px; border: 1px solid #D8CBB8; background: #fff; color: #4F4439; font-size: 14px; font-weight: 600; }
+    .chip[aria-pressed="true"] { background: #EADFCD; border-color: #2B2118; color: #2B2118; }
     .card { background: #fff; border: 1px solid #E6DCCB; border-radius: 14px; padding: 12px 14px; margin: 10px 0; }
     .card h3 { font-size: 17px; }
     .row { display: flex; align-items: center; gap: 8px; }
@@ -58,7 +63,7 @@
     .msg { border-radius: 10px; padding: 10px 12px; margin: 10px 0; font-size: 14px; }
     .msg-err { background: #FBE3DF; color: #8F1D14; border: 1px solid #E8A9A2; }
     .msg-info { background: #E9EEF8; color: #1B3A6B; border: 1px solid #B8C7E4; }
-    .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 84px; z-index: 60; background: #2B2118; color: #fff; padding: 10px 14px; border-radius: 12px; max-width: 92vw; display: flex; gap: 10px; align-items: center; }
+    .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 84px; z-index: 60; background: #2B2118; color: #fff; padding: 10px 14px; border-radius: 12px; width: max-content; max-width: 92vw; display: flex; gap: 10px; align-items: center; }
     .toast button { background: none; border: none; color: #FFD9A8; font-weight: 700; text-decoration: underline; }
     .spin { width: 28px; height: 28px; border: 4px solid #E6DCCB; border-top-color: #B8431F; border-radius: 50%; animation: spin 0.9s linear infinite; margin: 40px auto; }
     @keyframes spin { to { transform: rotate(360deg); } }
@@ -150,6 +155,17 @@
     // Suggested eat-by date, from the day it was made. Suggestions only; the person can change them (see About for sources).
     const SUGGEST_DAYS = { fridge: 4, freezer: 120 };
     const suggestEatBy = (madeOn, location) => (SUGGEST_DAYS[location] && madeOn ? addDays(madeOn, SUGGEST_DAYS[location]) : '');
+    // Moving an item that already has a date. A freezer date is months away and only about taste, so it must never follow food
+    // into the fridge: thawed food gets fridge days counted from today. Back to where it was = the date it had.
+    const eatByAfterMove = (was, madeOn, to) => {
+      if (to === was.location) return was.eatBy || '';
+      if (to === 'fridge' && was.location === 'freezer') return addDays(today(), SUGGEST_DAYS.fridge);
+      if (to === 'other') return was.location === 'freezer' ? '' : (was.eatBy || '');
+      return suggestEatBy(madeOn, to);
+    };
+    // No quick Freeze for food past its fridge date: freezing does not make it safe again, and a new date would hide the warning.
+    const pastFridgeDate = i => i.location === 'fridge' && !!i.eatBy && daysBetween(today(), i.eatBy) < 0;
+    const canFreeze = i => i.location === 'fridge' && !pastFridgeDate(i);
     const LOCATIONS = [['fridge', '❄️ Fridge'], ['freezer', '🧊 Freezer'], ['other', 'Elsewhere']];
     const locLabel = l => (LOCATIONS.find(x => x[0] === l) || [l, l])[1];
 
@@ -202,6 +218,10 @@
       }
     }
 
+    // Google's sign-in popup often cannot report back to a page that runs as its own home-screen app (iPhones above all), so the
+    // manifest asks for a normal browser tab, and the sign-in screen says what to do if the phone opened it as an app anyway.
+    const AS_APP = !!(window.navigator.standalone || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches));
+
     // ─── Sign-in ──────────────────────────────────────────────────────────
     function LoginScreen({ onSignedIn, notice }) {
       const [err, setErr] = useState(null);
@@ -234,6 +254,7 @@
             <div style={{ display: 'flex', justifyContent: 'center', opacity: busy ? 0.4 : 1, pointerEvents: busy ? 'none' : 'auto' }}>
               {CONFIGURED ? <div ref={btnRef} /> : <div className="muted">Sign-in is not set up yet.</div>}
             </div>
+            {AS_APP && <div className="msg msg-info" style={{ marginTop: 18, textAlign: 'left' }}>If sign-in gets stuck here, open Second Helpings in your normal browser instead. On an iPhone, remove this icon and add it again with "Open as Web App" turned off.</div>}
             {(err || notice) && <div className="msg msg-err" role="alert" style={{ marginTop: 18, textAlign: 'left' }}>{err || notice}</div>}
             <p className="muted" style={{ marginTop: 26, fontSize: 13 }}>
               Second Helpings loads its code from jsDelivr and sign-in from Google, which can see your IP address. Your household's leftovers are stored with Cloudflare.
@@ -249,14 +270,16 @@
       const isNew = !initial;
       const [v, setV] = useState(() => initial ? { ...initial, eatBy: initial.eatBy || '' }
         : { name: '', portions: 2, location: 'fridge', madeOn: today(), eatBy: suggestEatBy(today(), 'fridge'), notes: '' });
-      const [eatTouched, setEatTouched] = useState(!!initial);
+      const [eatTouched, setEatTouched] = useState(false);
       const [saving, setSaving] = useState(false);
       const [err, setErr] = useState(null);
       const [conflictV, setConflictV] = useState(null);
       const [confirmDel, setConfirmDel] = useState(false);
       const set = patch => setV(cur => {
         const n = { ...cur, ...patch };
-        if (!eatTouched && ('madeOn' in patch || 'location' in patch)) n.eatBy = suggestEatBy(n.madeOn, n.location);
+        if (eatTouched) return n;
+        if (isNew) { if ('madeOn' in patch || 'location' in patch) n.eatBy = suggestEatBy(n.madeOn, n.location); }
+        else if ('location' in patch) n.eatBy = eatByAfterMove(initial, n.madeOn, n.location);
         return n;
       });
       async function submit(e) {
@@ -297,10 +320,12 @@
               <input id="lf-eat" type="date" value={v.eatBy} onChange={e => { setEatTouched(true); setV({ ...v, eatBy: e.target.value }); }} /></div>
           </div>
           <p className="muted" style={{ marginTop: -4 }}>
+            {!isNew && initial.location === 'freezer' && v.location === 'fridge' && !eatTouched && 'Out of the freezer, so the date now counts from today. '}
             {v.location === 'fridge' && 'Suggested: 4 days in the fridge. The US Department of Agriculture (USDA) says leftovers keep 3 to 4 days, so this is the top of that range: choose 3 to be more cautious. This date is about safety. '}
             {v.location === 'freezer' && 'Suggested: about 4 months in the freezer. USDA says food kept constantly frozen at −18 °C stays safe and only the quality suffers, so this date is for taste and texture, not safety. '}
             You can change the date. When in doubt, throw it out.
           </p>
+          {!isNew && pastFridgeDate(initial) && v.location !== 'fridge' && <div className="msg msg-err" role="alert">This was already past its eat-by date in the fridge. Freezing it does not make it safe again.</div>}
           <div className="field"><label htmlFor="lf-notes">Notes (optional)</label>
             <textarea id="lf-notes" value={v.notes} maxLength={300} onChange={e => set({ notes: e.target.value })} placeholder="Container, reheating, who it is for…" /></div>
           {err && <div className="msg msg-err" role="alert">{err}</div>}
@@ -312,6 +337,28 @@
           </div>
           {confirmDel && <div className="msg msg-err" style={{ marginTop: 14 }}>Delete this leftover for everyone in the household? To record that it was eaten or binned, use those buttons on the list instead.
             <div className="row" style={{ marginTop: 8 }}><Btn kind="danger" small disabled={saving} onClick={del}>Yes, delete it</Btn><Btn small onClick={() => setConfirmDel(false)}>No</Btn></div></div>}
+        </form>
+      );
+    }
+
+    // ─── Create a household (the first one, or another from the menu at the top) ───
+    function NewHouseholdForm({ onCreate }) {
+      const [name, setName] = useState('');
+      const [busy, setBusy] = useState(false);
+      const [err, setErr] = useState(null);
+      async function submit(e) {
+        e.preventDefault();
+        if (busy || !name.trim()) return;
+        setBusy(true); setErr(null);
+        try { await onCreate(name.trim()); }      // on success this form goes away with its screen
+        catch (x) { setErr(x.message); setBusy(false); }
+      }
+      return (
+        <form onSubmit={submit} className="card">
+          <label htmlFor="hh-new">Household name</label>
+          <input id="hh-new" value={name} maxLength={60} onChange={e => setName(e.target.value)} placeholder="e.g. The Flat" />
+          {err && <div className="msg msg-err" role="alert">{err}</div>}
+          <div style={{ marginTop: 12 }}><Btn kind="primary" type="submit" disabled={busy || !name.trim()} onClick={submit}>{busy ? 'Creating…' : 'Create household'}</Btn></div>
         </form>
       );
     }
@@ -449,6 +496,7 @@
       );
     }
 
+    const NEW_HOUSEHOLD = '+new';   // the last entry of the household menu; never a real id
     // ─── The app ──────────────────────────────────────────────────────────
     function App({ user, onSignOut, onUserChange, onDeleted }) {
       const [, force] = useReducer(x => x + 1, 0);
@@ -457,13 +505,11 @@
       const [activeId, setActiveId] = useState(null);
       const [loadState, setLoadState] = useState('loading');   // loading | ready | failed
       const [tab, setTab] = useState('list');
+      const [filter, setFilter] = useState('all');              // all | fridge | freezer | other
       const [histState, setHistState] = useState('idle');       // idle | loading | ready | failed
       const [form, setForm] = useState(null);                   // null | { id: string | null }
-      const [panel, setPanel] = useState(null);                 // null | 'people' | 'account' | 'about'
+      const [panel, setPanel] = useState(null);                 // null | 'people' | 'account' | 'about' | 'new'
       const [toast, setToast] = useState(null);
-      const [newName, setNewName] = useState('');
-      const [creating, setCreating] = useState(false);
-      const [createErr, setCreateErr] = useState(null);
       // Items live in a ref so that two quick actions on the same item always start from the latest local copy (a state
       // value would still be the old one at the second tap). Each entry: data (what the page shows), v (the version the
       // server last gave us), rev (local change counter), savedRev (the counter value the server has), inflight.
@@ -503,7 +549,7 @@
         if (!activeId) { setLoadState('ready'); return; }
         store.set(ACTIVE_KEY + ':' + user.id, activeId);
         S.current.items = new Map(); S.current.chains = new Map(); S.current.failed = new Set();
-        setHistState('idle'); setTab('list'); setLoadState('loading');
+        setHistState('idle'); setTab('list'); setFilter('all'); setToast(null); setLoadState('loading');
         loadItems(activeId, false).then(() => setLoadState('ready')).catch(() => setLoadState('failed'));
       }, [activeId]);
       useEffect(() => {
@@ -515,12 +561,11 @@
       // Saving. Every change is applied on screen at once, then sent by a per-item queue that always reads the latest
       // local copy and the latest server version at the moment it sends, so two quick taps never send the same base version.
       function queueSave(id, opts) {
-        const hidAt = S.current.hid;
+        const hidAt = S.current.hid, e = S.current.items.get(id);       // the entry itself: switching household empties the map before a queued save has run
         const prev = S.current.chains.get(id) || Promise.resolve();
-        S.current.chains.set(id, prev.then(() => saveNow(id, hidAt, opts || {})).catch(() => {}));
+        S.current.chains.set(id, prev.then(() => saveNow(id, e, hidAt, opts || {})).catch(() => {}));
       }
-      async function saveNow(id, hidAt, opts) {
-        const e = S.current.items.get(id);
+      async function saveNow(id, e, hidAt, opts) {
         if (!e || e.rev === e.savedRev) return;
         const sendRev = e.rev, d = e.data, delays = [5000, 15000, 60000];
         e.inflight = true;
@@ -562,7 +607,8 @@
       const restorePatch = { done: false, outcome: null, finishedOn: null, finishedBy: null };
       const ateOne = it => it.portions <= 1
         ? change(it.id, finishPatch('eaten'), `${it.name}: that was the last portion.`, () => ({ ...restorePatch }))
-        : change(it.id, { portions: it.portions - 1 });
+        : change(it.id, { portions: it.portions - 1 }, `${it.name}: ${it.portions - 1} left.`, () => ({ portions: Math.min(99, S.current.items.get(it.id).data.portions + 1) }));
+      const freeze = it => change(it.id, { location: 'freezer', eatBy: suggestEatBy(it.madeOn, 'freezer') }, `${it.name} moved to the freezer.`, before => ({ location: before.location, eatBy: before.eatBy }));
       const finish = (it, outcome) => change(it.id, finishPatch(outcome), `${it.name} marked ${outcome}.`, () => ({ ...restorePatch }));
 
       async function saveForm(values, conflictV) {
@@ -570,6 +616,7 @@
         if (!id) {
           const r = await api('POST', `/households/${hidAt}/leftovers`, toApi({ ...values, done: false }));
           S.current.items.set(r.item.id, { data: r.item, v: r.item.version, rev: 0, savedRev: 0, inflight: false });
+          if (r.item.location !== filter) setFilter('all');               // never hide what was just added
           setForm(null); force(); return;
         }
         await (S.current.chains.get(id) || Promise.resolve());            // let quick actions on this item finish first
@@ -586,13 +633,9 @@
         catch (x) { if (x.status !== 404) throw x; }
         S.current.items.delete(id); setForm(null); force();
       }
-      async function createHousehold(e) {
-        e.preventDefault();
-        if (creating || !newName.trim()) return;
-        setCreating(true); setCreateErr(null);
-        try { const r = await api('POST', '/households', { name: newName.trim() }); setNewName(''); await loadHouseholds(); setActiveId(r.id); }
-        catch (x) { setCreateErr(x.message); }
-        setCreating(false);
+      async function createHousehold(name) {
+        const r = await api('POST', '/households', { name });
+        await loadHouseholds(); setActiveId(r.id); setPanel(null);
       }
       async function afterLeave() {
         setPanel(null); S.current.items = new Map();
@@ -611,9 +654,12 @@
 
       const header = (
         <header className="hdr"><div className="hdr-in">
-          <h1>{hs.length > 1
-            ? <select aria-label="Household" value={activeId || ''} onChange={e => setActiveId(e.target.value)}>{hs.map(h => <option key={h.id} value={h.id}>{h.name}</option>)}</select>
-            : <span aria-hidden={!household}>{household ? household.name : '🍲 Second Helpings'}</span>}</h1>
+          <h1>{household
+            ? <select aria-label="Household" value={activeId} onChange={e => (e.target.value === NEW_HOUSEHOLD ? setPanel('new') : setActiveId(e.target.value))}>
+                {hs.map(h => <option key={h.id} value={h.id}>{h.name}</option>)}
+                <option value={NEW_HOUSEHOLD}>+ New household…</option>
+              </select>
+            : <span aria-hidden="true">🍲 Second Helpings</span>}</h1>
           {household && <button className="icon-btn" aria-label="People and household settings" onClick={() => setPanel('people')}>👥 {household.members.length}</button>}
           <button className="icon-btn" aria-label="Account" onClick={() => setPanel('account')}>👤</button>
           <button className="icon-btn" aria-label="About and food safety" onClick={() => setPanel('about')}>ℹ️</button>
@@ -622,6 +668,9 @@
       const panels = (
         <>
           {panel === 'people' && household && <PeoplePanel household={household} me={user} onChanged={loadHouseholds} onLeft={afterLeave} onClose={() => setPanel(null)} />}
+          {panel === 'new' && <Sheet title="New household" onClose={() => setPanel(null)}>
+            <p className="muted">It gets its own list and its own people. Your other households stay as they are: switch between them with the menu at the top.</p>
+            <NewHouseholdForm onCreate={createHousehold} /></Sheet>}
           {panel === 'account' && <AccountPanel user={user} onUserChange={onUserChange} onSignOut={onSignOut} onDeleted={onDeleted} onClose={() => setPanel(null)} />}
           {panel === 'about' && <AboutPanel onClose={() => setPanel(null)} />}
           {toast && <div className="toast" role="status"><span>{toast.text}</span>{toast.undo && <button onClick={toast.undo}>Undo</button>}</div>}
@@ -633,17 +682,15 @@
         <>{header}<div className="wrap" style={{ paddingTop: 20 }}>
           <h2 style={{ fontSize: 22 }}>Start your household</h2>
           <p className="muted" style={{ margin: '6px 0 14px' }}>A household is the group of people who share one list of leftovers. If someone has already added you to theirs, it will appear here once you reload. Make sure they used the Google address you signed in with.</p>
-          <form onSubmit={createHousehold} className="card">
-            <label htmlFor="hh-new">Household name</label>
-            <input id="hh-new" value={newName} maxLength={60} onChange={e => setNewName(e.target.value)} placeholder="e.g. The Flat" />
-            {createErr && <div className="msg msg-err" role="alert">{createErr}</div>}
-            <div style={{ marginTop: 12 }}><Btn kind="primary" type="submit" disabled={creating || !newName.trim()} onClick={createHousehold}>{creating ? 'Creating…' : 'Create household'}</Btn></div>
-          </form>
+          <NewHouseholdForm onCreate={createHousehold} />
           <Btn onClick={() => location.reload()}>Reload</Btn>
         </div>{panels}</>);
 
       const all = [...S.current.items.values()].map(e => e.data);
       const active = all.filter(i => !i.done).sort(byUrgency);
+      const places = LOCATIONS.filter(([k]) => active.some(i => i.location === k));      // only offer places that have something in them
+      const shownPlace = places.length > 1 && places.some(([k]) => k === filter) ? filter : 'all';
+      const shown = shownPlace === 'all' ? active : active.filter(i => i.location === shownPlace);
       const history = all.filter(i => i.done).sort((a, b) => (a.finishedOn < b.finishedOn ? 1 : -1));
       const nameOf = id => { if (!id) return null; if (id === user.id) return 'you'; const m = household.members.find(x => x.userId === id); return m ? (m.name || m.email.split('@')[0]) : 'someone who left'; };
       const unsaved = S.current.failed.size > 0;
@@ -657,11 +704,14 @@
             <button className="tab" role="tab" aria-selected={tab === 'history'} onClick={() => setTab('history')}>Eaten and binned</button>
           </div>
           {unsaved && <div className="msg msg-err" role="alert">Some changes are not saved yet. They will be sent again when your connection is back. <Btn small onClick={() => { for (const [id, e] of S.current.items) if (e.rev !== e.savedRev && !e.inflight) queueSave(id); }}>Try now</Btn></div>}
+          {tab === 'list' && loadState === 'ready' && places.length > 1 && <div className="chips" role="group" aria-label="Show leftovers in">
+            {[['all', 'All'], ...places].map(([k, label]) => <button key={k} type="button" className="chip" aria-pressed={shownPlace === k} onClick={() => setFilter(k)}>{label} {k === 'all' ? active.length : active.filter(i => i.location === k).length}</button>)}
+          </div>}
           {tab === 'list' && (loadState === 'loading' ? <div className="spin" role="status" aria-label="Loading" />
             : loadState === 'failed' ? <div className="msg msg-err" role="alert">Could not load the leftovers. Nothing has been lost.
                 <div className="row" style={{ marginTop: 8 }}><Btn small kind="primary" onClick={() => { setLoadState('loading'); loadItems(activeId, false).then(() => setLoadState('ready')).catch(() => setLoadState('failed')); }}>Try again</Btn><Btn small onClick={onSignOut}>Sign out</Btn></div></div>
             : active.length === 0 ? <div className="card" style={{ textAlign: 'center', padding: 28 }}><div style={{ fontSize: 40 }} aria-hidden="true">🥡</div><h3 style={{ margin: '8px 0 4px' }}>Nothing waiting</h3><p className="muted">When you have leftovers, add them with the button below so nobody has to guess what is in the fridge.</p></div>
-            : active.map(it => {
+            : shown.map(it => {
               const u = urgency(it), who = nameOf(it.madeBy);
               return (
                 <article key={it.id} className="card">
@@ -678,6 +728,7 @@
                     <Btn small kind="primary" onClick={() => ateOne(it)}>{it.portions <= 1 ? 'Ate the last one' : 'Ate one'}</Btn>
                     {it.portions > 1 && <Btn small onClick={() => finish(it, 'eaten')}>All eaten</Btn>}
                     <Btn small onClick={() => finish(it, 'binned')}>Bin it</Btn>
+                    {canFreeze(it) && <Btn small onClick={() => freeze(it)}>Freeze</Btn>}
                   </div>
                 </article>);
             }))}
