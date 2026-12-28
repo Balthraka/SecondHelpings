@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const page = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
 
@@ -85,4 +89,19 @@ test('home-screen icon: the files the page and the manifest name exist, and it o
   assert.equal(hrefs.length, 2);
   for (const f of [...hrefs, ...m.icons.map(i => 'icons/' + i.src)]) assert.ok(readFileSync(new URL(f, web)).length > 0, f);
   for (const i of m.icons) { const b = readFileSync(new URL('icons/' + i.src, web)); assert.equal(`${b.readUInt32BE(16)}x${b.readUInt32BE(20)}`, i.sizes, i.src); }
+});
+
+test('link preview card: full addresses filled in by the config script, and the picture is there at the stated size', () => {
+  assert.ok(page.includes('property="og:url" content="__PAGE_URL__"') && page.includes('property="og:image" content="__PAGE_URL__icons/share.png"'));
+  const b = readFileSync(new URL('../web/icons/share.png', import.meta.url));
+  assert.equal(`${b.readUInt32BE(16)}x${b.readUInt32BE(20)}`, '1200x630');
+  assert.ok(b.length < 300000, 'some chat apps skip big pictures');
+  const dir = mkdtempSync(join(tmpdir(), 'sh-page-')), out = join(dir, 'index.html');
+  try {
+    execFileSync(process.execPath, [fileURLToPath(new URL('../scripts/set-page-config.mjs', import.meta.url)), '--in', fileURLToPath(new URL('../web/index.html', import.meta.url)), '--out', out,
+      '--api', 'https://api.example.com', '--client', '123456789-abc.apps.googleusercontent.com', '--legal', 'https://pages.example.com/App/legal/']);
+    const built = readFileSync(out, 'utf8');
+    assert.ok(built.includes('content="https://pages.example.com/App/icons/share.png"') && built.includes('property="og:url" content="https://pages.example.com/App/"'));
+    assert.ok(!built.includes('"__PAGE_URL__'));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

@@ -5,7 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#FBF6EE" />
   <title>Second Helpings</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍲</text></svg>" />
+  <!-- The preview card when someone sends the link. These need full addresses: scripts/set-page-config.mjs fills in __PAGE_URL__. -->
+  <meta name="description" content="Know what's in the fridge and what to eat first. Shared with your household." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Second Helpings" />
+  <meta property="og:description" content="Know what's in the fridge and what to eat first. Shared with your household." />
+  <meta property="og:url" content="https://balthraka.github.io/SecondHelpings/" />
+  <meta property="og:image" content="https://balthraka.github.io/SecondHelpings/icons/share.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="The Second Helpings logo: a leftovers tub with a 2 on it" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='112' fill='%23B8431F'/><rect x='94' y='103' width='324' height='54' rx='27' fill='%23FFD9A0' transform='rotate(-8 256 130)'/><path d='M106 192h300l-19 177a46 46 0 0 1-46 41H171a46 46 0 0 1-46-41z' fill='%23FFF8EC'/><path d='M212 270c0-27 19-43 45-43s44 16 44 40c0 22-13 35-34 53l-54 46h92' fill='none' stroke='%23B8431F' stroke-width='35' stroke-linecap='round' stroke-linejoin='round'/></svg>" />
   <link rel="apple-touch-icon" href="icons/icon-180.png" />
   <link rel="manifest" href="icons/manifest.webmanifest" />
   <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
@@ -20,19 +31,20 @@
     button { font-family: inherit; font-size: inherit; cursor: pointer; }
     button:disabled { cursor: not-allowed; opacity: 0.5; }
     :focus-visible { outline: 3px solid #1F5FBF; outline-offset: 2px; }
-    input, textarea, select { font-family: inherit; font-size: 16px; color: #2B2118; background: #fff; border: 1px solid #BFB2A1; border-radius: 8px; padding: 10px 12px; width: 100%; }
+    input, textarea, select { font-family: inherit; font-size: 16px; color: #2B2118; background: #fff; border: 1px solid #8A7A67; border-radius: 8px; padding: 10px 12px; width: 100%; }
     textarea { resize: vertical; min-height: 64px; }
     label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 4px; }
     h1, h2, h3 { line-height: 1.2; }
-    .wrap { max-width: 640px; margin: 0 auto; padding: 0 14px 96px; }
+    .wrap { max-width: 640px; margin: 0 auto; padding: 0 14px 150px; }   /* room for the Add button and the pop-up under the last card */
     .hdr { position: sticky; top: 0; z-index: 20; background: #FBF6EE; border-bottom: 1px solid #E6DCCB; }
     .hdr-in { max-width: 640px; margin: 0 auto; padding: 10px 14px; display: flex; align-items: center; gap: 8px; }
     .hdr h1 { font-size: 18px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .hdr select { font-weight: 700; font-size: 17px; border: none; background: transparent; padding: 6px 4px; width: auto; max-width: 100%; }
+    @media (max-width: 359px) { .hdr-in > svg { display: none !important; } }   /* very narrow phone: the household name needs the room */
     .icon-btn { background: #fff; border: 1px solid #D8CBB8; border-radius: 10px; padding: 8px 11px; min-height: 40px; min-width: 40px; color: #2B2118; }
     .tabs { display: flex; gap: 6px; padding: 12px 0 6px; }
     .tab { flex: 1; padding: 9px; border-radius: 10px; border: 1px solid #D8CBB8; background: #fff; font-weight: 600; color: #4F4439; }
-    .tab[aria-selected="true"] { background: #2B2118; color: #fff; border-color: #2B2118; }
+    .tab[aria-pressed="true"] { background: #2B2118; color: #fff; border-color: #2B2118; }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0; }
     .chip { border-radius: 999px; padding: 6px 12px; min-height: 36px; border: 1px solid #D8CBB8; background: #fff; color: #4F4439; font-size: 14px; font-weight: 600; }
     .chip[aria-pressed="true"] { background: #EADFCD; border-color: #2B2118; color: #2B2118; }
@@ -53,18 +65,28 @@
     .btn-small { padding: 6px 10px; min-height: 36px; font-size: 14px; }
     .btn-link { background: none; border: none; color: #1F5FBF; text-decoration: underline; padding: 4px; min-height: 0; font-weight: 500; }
     .fab { position: fixed; right: max(16px, calc(50% - 304px)); bottom: 18px; z-index: 30; border-radius: 999px; padding: 14px 22px; font-weight: 700; box-shadow: 0 4px 14px rgba(43,33,24,0.3); }
-    .seg { display: flex; gap: 6px; }
-    .seg button { flex: 1; padding: 10px 6px; border-radius: 10px; border: 1px solid #BFB2A1; background: #fff; color: #2B2118; font-weight: 600; }
-    .seg button[aria-checked="true"] { background: #2B2118; color: #fff; border-color: #2B2118; }
+    .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+    .seg button { flex: 1 1 auto; padding: 10px 6px; border-radius: 10px; border: 1px solid #BFB2A1; background: #fff; color: #2B2118; font-weight: 600; }
+    .seg button[aria-pressed="true"] { background: #2B2118; color: #fff; border-color: #2B2118; }
     .field { margin: 12px 0; }
+    .dates { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: 8px; }
+    .dates .field { flex: 1 1 8.5em; min-width: 0; }
+    .loc-icon { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
+    .card-main { position: relative; }
+    .edit { background: none; border: none; padding: 0; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; }
+    .edit::after { content: ''; position: absolute; inset: -4px; }   /* the whole top of the card opens the form */
+    .unsaved { position: sticky; top: 64px; z-index: 19; }
+    .ask { position: sticky; bottom: -24px; margin: 14px -16px -24px; padding: 14px 16px 24px; background: #2B2118; color: #fff; }
     .sheet-bg { position: fixed; inset: 0; background: rgba(43,33,24,0.5); z-index: 50; display: flex; align-items: flex-end; justify-content: center; }
-    .sheet { background: #FBF6EE; width: 100%; max-width: 640px; max-height: 92vh; max-height: 92svh; overflow: auto; border-radius: 18px 18px 0 0; padding: 16px 16px 24px; }
+    .sheet { background: #FBF6EE; width: 100%; max-width: 640px; max-height: 92vh; max-height: 92svh; overflow: auto; overscroll-behavior: contain; border-radius: 18px 18px 0 0; padding: 16px 16px 24px; }
+    .sheet h2:focus { outline: none; }
     @media (min-width: 700px) { .sheet-bg { align-items: center; } .sheet { border-radius: 18px; } }
     .msg { border-radius: 10px; padding: 10px 12px; margin: 10px 0; font-size: 14px; }
     .msg-err { background: #FBE3DF; color: #8F1D14; border: 1px solid #E8A9A2; }
     .msg-info { background: #E9EEF8; color: #1B3A6B; border: 1px solid #B8C7E4; }
     .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 84px; z-index: 60; background: #2B2118; color: #fff; padding: 10px 14px; border-radius: 12px; width: max-content; max-width: 92vw; display: flex; gap: 10px; align-items: center; }
-    .toast button { background: none; border: none; color: #FFD9A8; font-weight: 700; text-decoration: underline; }
+    .sheet-bg ~ .toast-area .toast { top: 6px; bottom: auto; }   /* a panel is open: keep clear of its messages and buttons */
+    .toast button { min-height: 44px; min-width: 44px; padding: 0 10px; margin: -10px -10px -10px 0; background: none; border: none; color: #FFD9A8; font-weight: 700; text-decoration: underline; }
     .spin { width: 28px; height: 28px; border: 4px solid #E6DCCB; border-top-color: #B8431F; border-radius: 50%; animation: spin 0.9s linear infinite; margin: 40px auto; }
     @keyframes spin { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
@@ -155,10 +177,18 @@
     // Suggested eat-by date, from the day it was made. Suggestions only; the person can change them (see About for sources).
     const SUGGEST_DAYS = { fridge: 4, freezer: 120 };
     const suggestEatBy = (madeOn, location) => (SUGGEST_DAYS[location] && madeOn ? addDays(madeOn, SUGGEST_DAYS[location]) : '');
+    // "Made on" was corrected: the eat-by date moves by the same number of days, so the time allowed stays what it was. A longer gap
+    // than the place allows means it counts from another day (thawed food), so that date stays.
+    const eatByAfterMade = (was, madeOn, place) => {
+      if (!was.madeOn) return suggestEatBy(madeOn, place);
+      if (!was.eatBy || !madeOn) return was.eatBy || '';
+      const gap = daysBetween(was.madeOn, was.eatBy);
+      return gap >= 0 && gap <= (SUGGEST_DAYS[place] || SUGGEST_DAYS.fridge) ? addDays(madeOn, gap) : was.eatBy;
+    };
     // Moving an item that already has a date. A freezer date is months away and only about taste, so it must never follow food
     // into the fridge: thawed food gets fridge days counted from today. Back to where it was = the date it had.
     const eatByAfterMove = (was, madeOn, to) => {
-      if (to === was.location) return was.eatBy || '';
+      if (to === was.location) return eatByAfterMade(was, madeOn, to);
       if (to === 'fridge' && was.location === 'freezer') return addDays(today(), SUGGEST_DAYS.fridge);
       if (to === 'other') return was.location === 'freezer' ? '' : (was.eatBy || '');
       return suggestEatBy(madeOn, to);
@@ -166,7 +196,14 @@
     // No quick Freeze for food past its fridge date: freezing does not make it safe again, and a new date would hide the warning.
     const pastFridgeDate = i => i.location === 'fridge' && !!i.eatBy && daysBetween(today(), i.eatBy) < 0;
     const canFreeze = i => i.location === 'fridge' && !pastFridgeDate(i);
-    const LOCATIONS = [['fridge', '❄️ Fridge'], ['freezer', '🧊 Freezer'], ['other', 'Elsewhere']];
+    // One drawing for both places, a fridge with a freezer on top: the part the food is in is filled in, with its handle left clear.
+    const PlaceIcon = ({ top }) => <svg className="loc-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true">
+      <rect x="2.7" y="0.7" width="10.6" height="14.6" rx="2" /><path d="M2.7 6h10.6" />
+      <path d={top ? 'M5.6 8.4v2.8' : 'M5.6 2.8v1.2'} />
+      <path stroke="none" fill="currentColor" fillRule="evenodd" d={top ? 'M2.7 6V2.7a2 2 0 0 1 2-2h6.6a2 2 0 0 1 2 2V6zM4.9 2.7v1.5a.8.8 0 0 0 1.6 0V2.7a.8.8 0 0 0-1.6 0z' : 'M2.7 6h10.6v7.3a2 2 0 0 1-2 2H4.7a2 2 0 0 1-2-2zM4.9 8.5v2.7a.8.8 0 0 0 1.6 0V8.5a.8.8 0 0 0-1.6 0z'} />
+    </svg>;
+    const LOCATIONS = [['fridge', <><PlaceIcon /> Fridge</>], ['freezer', <><PlaceIcon top /> Freezer</>], ['other', 'Elsewhere']];
+    const PLACE_NAME = { fridge: 'Fridge', freezer: 'Freezer', other: 'Elsewhere' };
     const locLabel = l => (LOCATIONS.find(x => x[0] === l) || [l, l])[1];
 
     function urgency(item) {
@@ -175,36 +212,85 @@
       // Freezer dates are about taste, so a freezer item never jumps ahead of fridge food that is running out of time.
       if (item.location === 'freezer') {
         if (n < 0) return { cls: 'b-best', label: 'Past its best', rank: 3 };
-        return { cls: 'b-ok', label: n === 0 ? 'Best today' : n === 1 ? 'Best tomorrow' : `${n} days`, rank: Math.max(n, 3) };
+        return { cls: 'b-ok', label: n === 0 ? 'Best today' : n === 1 ? 'Best tomorrow' : `${n} days left`, rank: Math.max(n, 3) };
       }
       if (n < 0) return { cls: 'b-past', label: n === -1 ? '1 day past' : `${-n} days past`, rank: n };
       if (n === 0) return { cls: 'b-soon', label: 'Eat today', rank: 0 };
       if (n === 1) return { cls: 'b-soon', label: 'Tomorrow', rank: 1 };
-      return { cls: n <= 2 ? 'b-soon' : 'b-ok', label: `${n} days`, rank: n };
+      return { cls: n <= 2 ? 'b-soon' : 'b-ok', label: `${n} days left`, rank: n };
     }
     const byUrgency = (a, b) => (urgency(a).rank - urgency(b).rank) || (a.madeOn < b.madeOn ? -1 : 1) || 0;
 
     const toApi = d => ({ name: d.name, portions: d.portions, location: d.location, madeOn: d.madeOn, eatBy: d.eatBy || null, notes: d.notes || '',
       done: !!d.done, outcome: d.done ? d.outcome : null, finishedOn: d.done ? d.finishedOn : null });
 
+    // ─── Two people editing the same item ───
+    // base = what the form opened with, mine = what I typed, theirs = what the server has now. Fields only one of us changed are
+    // combined; a field we both changed is a clash and the person chooses. Place and dates go together: the date depends on the place.
+    const PARTS = { name: ['name'], portions: ['portions'], place: ['location', 'madeOn', 'eatBy'], notes: ['notes'] };
+    const PART_LABEL = { name: 'the name', portions: 'the portions', place: 'the place or dates', notes: 'the notes' };
+    const samePart = (a, b, part) => PARTS[part].every(f => (a[f] || '') === (b[f] || ''));
+    function mergeEdit(base, mine, theirs) {
+      const merged = { ...theirs }, clash = [], taken = [];
+      for (const part of Object.keys(PARTS)) {
+        const iDid = !samePart(base, mine, part), theyDid = !samePart(base, theirs, part);
+        if (iDid) for (const f of PARTS[part]) merged[f] = mine[f];
+        if (iDid && theyDid && !samePart(mine, theirs, part)) clash.push(part);
+        else if (theyDid && !iDid) taken.push(part);
+      }
+      return { merged, clash, taken, finished: !!theirs.done && !base.done };
+    }
+    const partText = (i, part) => part === 'place' ? `${PLACE_NAME[i.location]}, made ${fmtDate(i.madeOn)}, ${i.eatBy ? (i.location === 'freezer' ? 'best by ' : 'eat by ') + fmtDate(i.eatBy) : 'no date'}`
+      : part === 'portions' ? `${i.portions} ${i.portions === 1 ? 'portion' : 'portions'}` : (i[part] ? `“${i[part]}”` : 'nothing');
+
+    // The logo: a leftovers tub with its lid lifting and a 2 for "second". The same drawing is the tab icon (in <head>) and icons/*.png.
+    const Logo = ({ size }) => <svg width={size} height={size} viewBox="0 0 512 512" aria-hidden="true" style={{ flex: 'none', display: 'block' }}>
+      <rect width="512" height="512" rx="112" fill="#B8431F" /><rect x="94" y="103" width="324" height="54" rx="27" fill="#FFD9A0" transform="rotate(-8 256 130)" />
+      <path d="M106 192h300l-19 177a46 46 0 0 1-46 41H171a46 46 0 0 1-46-41z" fill="#FFF8EC" />
+      <path d="M212 270c0-27 19-43 45-43s44 16 44 40c0 22-13 35-34 53l-54 46h92" fill="none" stroke="#B8431F" strokeWidth="35" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+
     // ─── Small components ─────────────────────────────────────────────────
     // Btn passes `disabled` to the real <button>: a "disabled until you type the phrase" button must really be disabled.
     function Btn({ kind = 'default', small, disabled, onClick, className, children, ...rest }) {
       return <button type="button" className={'btn' + (kind !== 'default' ? ' btn-' + kind : '') + (small ? ' btn-small' : '') + (className ? ' ' + className : '')} disabled={!!disabled} onClick={onClick} {...rest}>{children}</button>;
     }
-    function Sheet({ title, onClose, children }) {
+    // A panel. Focus moves into it, stays in it and goes back where it was. A tap outside or Escape closes it, unless isDirty()
+    // says something was typed: then it asks first. The Close button always closes.
+    function Sheet({ title, onClose, isDirty, children }) {
+      const box = useRef(null), head = useRef(null), downOutside = useRef(false), dismiss = useRef(null);
+      const [ask, setAsk] = useState(false);
+      dismiss.current = () => { if (ask) setAsk(false); else if (isDirty && isDirty()) setAsk(true); else onClose(); };
       useEffect(() => {
-        const k = e => { if (e.key === 'Escape') onClose(); };
-        window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
+        const before = box.current.contains(document.activeElement) ? document.querySelector('.fab') : document.activeElement;   // a field with autoFocus already has it
+        if (!box.current.contains(document.activeElement)) head.current.focus();
+        const k = e => {
+          if (e.key === 'Escape') { dismiss.current(); return; }
+          if (e.key !== 'Tab') return;
+          const f = [...box.current.querySelectorAll('button, input, textarea, select, a[href]')].filter(x => !x.disabled && x.offsetParent !== null);
+          if (!f.length) return;
+          const at = document.activeElement, first = f[0], last = f[f.length - 1];
+          if (!box.current.contains(at)) { e.preventDefault(); first.focus(); }
+          else if (e.shiftKey && (at === first || at === head.current)) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
+        };
+        const scroll = document.body.style.overflow; document.body.style.overflow = 'hidden';
+        window.addEventListener('keydown', k);
+        return () => {
+          window.removeEventListener('keydown', k); document.body.style.overflow = scroll;
+          if (before && before.isConnected && before !== document.body) before.focus({ preventScroll: true });
+        };
       }, []);
       return (
-        <div className="sheet-bg" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-          <div className="sheet" role="dialog" aria-modal="true" aria-label={title}>
+        <div className="sheet-bg" onPointerDown={e => { downOutside.current = e.target === e.currentTarget; }}
+          onClick={e => { if (e.target === e.currentTarget && downOutside.current) dismiss.current(); }}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-label={title} ref={box}>
             <div className="row" style={{ marginBottom: 8 }}>
-              <h2 className="grow" style={{ fontSize: 20 }}>{title}</h2>
-              <Btn small onClick={onClose} aria-label="Close">Close</Btn>
+              <h2 className="grow" style={{ fontSize: 20 }} tabIndex={-1} ref={head}>{title}</h2>
+              <Btn small onClick={onClose}>Close</Btn>
             </div>
             {children}
+            {ask && <div className="ask" role="alert">Discard what you changed?
+              <div className="row" style={{ marginTop: 10 }}><Btn small autoFocus onClick={() => setAsk(false)}>Keep editing</Btn><Btn small kind="danger" onClick={onClose}>Discard</Btn></div></div>}
           </div>
         </div>
       );
@@ -247,7 +333,7 @@
       return (
         <div style={{ display: 'flex', minHeight: '100svh', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
           <div style={{ maxWidth: 340, width: '100%', textAlign: 'center' }}>
-            <div style={{ fontSize: 52 }} aria-hidden="true">🍲</div>
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}><Logo size={88} /></div>
             <h1 style={{ fontSize: 30, margin: '6px 0' }}>Second Helpings</h1>
             <p className="muted" style={{ margin: '4px 0 24px', fontSize: 16 }}>Know what is in the fridge, who made it, and what to eat first. Shared with your household.</p>
             {busy && <div className="muted" style={{ marginBottom: 14 }}>Signing you in…</div>}
@@ -266,32 +352,43 @@
     }
 
     // ─── Leftover form (add / edit) ───────────────────────────────────────
-    function LeftoverForm({ initial, onSave, onDelete, onClose }) {
+    function LeftoverForm({ initial, dirty, onSave, onDelete, onClose }) {
       const isNew = !initial;
       const [v, setV] = useState(() => initial ? { ...initial, eatBy: initial.eatBy || '' }
         : { name: '', portions: 2, location: 'fridge', madeOn: today(), eatBy: suggestEatBy(today(), 'fridge'), notes: '' });
+      const counted = useRef({ madeOn: v.madeOn, eatBy: v.eatBy });   // the last made-on and eat-by that belong together
+      const start = useRef(v), picked = useRef({});             // picked: the date the person chose, per place
       const [eatTouched, setEatTouched] = useState(false);
+      const [dateReset, setDateReset] = useState(false);
       const [saving, setSaving] = useState(false);
       const [err, setErr] = useState(null);
-      const [conflictV, setConflictV] = useState(null);
+      const [clash, setClash] = useState(null);                 // { theirs, parts, finished }
       const [confirmDel, setConfirmDel] = useState(false);
-      const set = patch => setV(cur => {
-        const n = { ...cur, ...patch };
-        if (eatTouched) return n;
-        if (isNew) { if ('madeOn' in patch || 'location' in patch) n.eatBy = suggestEatBy(n.madeOn, n.location); }
-        else if ('location' in patch) n.eatBy = eatByAfterMove(initial, n.madeOn, n.location);
-        return n;
-      });
+      dirty.current = !Object.keys(PARTS).every(p => samePart(start.current, v, p));
+      const set = patch => setV(cur => ({ ...cur, ...patch }));
+      const thawing = !isNew && initial.location === 'freezer' && v.location === 'fridge';
+      // The date follows the day it was made, unless the person has just picked it or it counts from the day it was thawed.
+      const setMade = madeOn => set({ madeOn, eatBy: eatTouched || thawing ? v.eatBy : eatByAfterMade(counted.current, madeOn, v.location) });
+      const setEat = eatBy => { picked.current[v.location] = eatBy; setEatTouched(true); setDateReset(false); set({ eatBy }); };
+      const setPlace = to => {
+        if (to === v.location) return;
+        // A date belongs to a place: moving always works out a new one, unless the person already picked one for that place.
+        const mine = picked.current[to];
+        const eatBy = mine !== undefined ? mine : isNew ? suggestEatBy(v.madeOn, to) : eatByAfterMove(initial, v.madeOn, to);
+        counted.current = { madeOn: v.madeOn, eatBy };
+        set({ location: to, eatBy });
+        setDateReset(eatTouched && mine === undefined); setEatTouched(mine !== undefined);
+      };
+      const fridgeDays = v.location === 'fridge' && v.eatBy && v.madeOn ? daysBetween(thawing ? today() : v.madeOn, v.eatBy) : 0;
       async function submit(e) {
         e.preventDefault();
         if (saving) return;
         if (!v.name.trim()) { setErr('Give it a name.'); return; }
         if (!v.madeOn) { setErr('Choose the day it was made.'); return; }
         setSaving(true); setErr(null);
-        try { await onSave({ ...v, name: v.name.trim(), eatBy: v.eatBy || null }, conflictV); }
+        try { await onSave({ ...v, name: v.name.trim(), eatBy: v.eatBy || null }, clash && clash.theirs.version); }
         catch (x) {
-          if (x.status === 409) { setConflictV(x.body && x.body.currentVersion); setErr('Someone else changed this while you were editing. Press Save again to replace their change, or Close to keep theirs.'); }
-          else setErr(x.message);
+          if (x.clash) setClash(x.clash); else setErr(x.message);
           setSaving(false);
         }
       }
@@ -310,28 +407,35 @@
               <Btn onClick={() => set({ portions: Math.min(99, v.portions + 1) })} disabled={v.portions >= 99} aria-label="One more portion">+</Btn>
             </div></div>
           <div className="field"><label id="lf-w">Where is it?</label>
-            <div className="seg" role="radiogroup" aria-labelledby="lf-w">
-              {LOCATIONS.map(([k, label]) => <button key={k} type="button" role="radio" aria-checked={v.location === k} onClick={() => set({ location: k })}>{label}</button>)}
+            <div className="seg" role="group" aria-labelledby="lf-w">
+              {LOCATIONS.map(([k, label]) => <button key={k} type="button" aria-pressed={v.location === k} onClick={() => setPlace(k)}>{label}</button>)}
             </div></div>
-          <div className="row" style={{ alignItems: 'flex-start' }}>
-            <div className="field grow"><label htmlFor="lf-made">Made on</label>
-              <input id="lf-made" type="date" value={v.madeOn} onChange={e => set({ madeOn: e.target.value })} /></div>
-            <div className="field grow"><label htmlFor="lf-eat">{v.location === 'freezer' ? 'Best by (taste)' : 'Eat by'}</label>
-              <input id="lf-eat" type="date" value={v.eatBy} onChange={e => { setEatTouched(true); setV({ ...v, eatBy: e.target.value }); }} /></div>
+          <div className="dates">
+            <div className="field"><label htmlFor="lf-made">Made on</label>
+              <input id="lf-made" type="date" value={v.madeOn} onChange={e => setMade(e.target.value)} /></div>
+            <div className="field"><label htmlFor="lf-eat">{v.location === 'freezer' ? 'Best by (taste)' : 'Eat by'}</label>
+              <input id="lf-eat" type="date" value={v.eatBy} onChange={e => setEat(e.target.value)} /></div>
           </div>
           <p className="muted" style={{ marginTop: -4 }}>
-            {!isNew && initial.location === 'freezer' && v.location === 'fridge' && !eatTouched && 'Out of the freezer, so the date now counts from today. '}
+            {dateReset && 'The date you picked was for the other place, so it was worked out again. '}
+            {thawing && !eatTouched && 'Out of the freezer, so the date now counts from today. '}
             {v.location === 'fridge' && 'Suggested: 4 days in the fridge. The US Department of Agriculture (USDA) says leftovers keep 3 to 4 days, so this is the top of that range: choose 3 to be more cautious. This date is about safety. '}
             {v.location === 'freezer' && 'Suggested: about 4 months in the freezer. USDA says food kept constantly frozen at −18 °C stays safe and only the quality suffers, so this date is for taste and texture, not safety. '}
             You can change the date. When in doubt, throw it out.
           </p>
+          {fridgeDays > SUGGEST_DAYS.fridge && <div className="msg msg-err" role="status">{thawing ? `That is ${fridgeDays} days from today. USDA says to use thawed leftovers within 3 to 4 days.`
+            : `That is ${fridgeDays} days after it was made. USDA says leftovers keep 3 to 4 days in the fridge. Only use a later date if it was frozen in between.`}</div>}
           {!isNew && pastFridgeDate(initial) && v.location !== 'fridge' && <div className="msg msg-err" role="alert">This was already past its eat-by date in the fridge. Freezing it does not make it safe again.</div>}
           <div className="field"><label htmlFor="lf-notes">Notes (optional)</label>
             <textarea id="lf-notes" value={v.notes} maxLength={300} onChange={e => set({ notes: e.target.value })} placeholder="Container, reheating, who it is for…" /></div>
+          {clash && <div className="msg msg-err" role="alert">
+            {clash.finished ? `Someone else marked this ${clash.theirs.outcome} while you were editing. “Save mine” puts it back on the list.` : 'Someone else changed this while you were editing.'}
+            {clash.parts.map(p => <div key={p} style={{ marginTop: 4, overflowWrap: 'anywhere' }}><strong>Theirs:</strong> {partText(clash.theirs, p)}<br /><strong>Yours:</strong> {partText(v, p)}</div>)}
+          </div>}
           {err && <div className="msg msg-err" role="alert">{err}</div>}
           <div className="row" style={{ marginTop: 14 }}>
-            <Btn kind="primary" disabled={saving} onClick={submit} type="submit">{saving ? 'Saving…' : conflictV ? 'Save again' : 'Save'}</Btn>
-            <Btn onClick={onClose}>Cancel</Btn>
+            <Btn kind="primary" disabled={saving} onClick={submit} type="submit">{saving ? 'Saving…' : clash ? 'Save mine' : 'Save'}</Btn>
+            <Btn onClick={onClose}>{clash ? 'Keep theirs' : 'Cancel'}</Btn>
             <div className="grow" />
             {!isNew && !confirmDel && <Btn small onClick={() => setConfirmDel(true)} disabled={saving}>Delete…</Btn>}
           </div>
@@ -373,14 +477,17 @@
       const [confirmRemove, setConfirmRemove] = useState(null);
       const meRow = household.members.find(m => m.userId === me.id);
       const iAmCreator = !!(meRow && meRow.isCreator);
-      async function run(fn, okText) {
+      async function run(fn, okText, at) {
         setBusy(true); setMsg(null);
-        try { await fn(); if (okText) setMsg({ ok: true, text: okText }); await onChanged(); }
-        catch (e) { setMsg({ ok: false, text: e.message }); await onChanged().catch(() => {}); }
+        try { await fn(); if (okText) setMsg({ ok: true, text: okText, at }); await onChanged(); }
+        catch (e) { setMsg({ ok: false, text: at === 'invite' && e.code === 'invalid' ? BAD_EMAIL : e.message, at }); await onChanged().catch(() => {}); }
         setBusy(false);
       }
-      const invite = e => { e.preventDefault(); if (!email.trim() || busy) return; run(async () => { await api('POST', `/households/${household.id}/invites`, { email: email.trim() }); setEmail(''); },
-        'Added. No email is sent: ask them to open Second Helpings and sign in with that Google address.'); };
+      const BAD_EMAIL = 'That does not look like an email address.';
+      const invite = e => { e.preventDefault(); if (!email.trim() || busy) return;
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) { setMsg({ ok: false, text: BAD_EMAIL, at: 'invite' }); return; }
+        run(async () => { await api('POST', `/households/${household.id}/invites`, { email: email.trim() }); setEmail(''); },
+        'Added. No email is sent: ask them to open Second Helpings and sign in with that Google address.', 'invite'); };
       const rename = e => { e.preventDefault(); if (!name.trim() || name.trim() === household.name || busy) return; run(() => api('PATCH', `/households/${household.id}`, { name: name.trim(), version: household.version }), 'Renamed.'); };
       const remove = m => run(async () => { await api('DELETE', `/households/${household.id}/members/${encodeURIComponent(m.email)}`); setConfirmRemove(null); });
       async function leave() {
@@ -406,6 +513,7 @@
             <label htmlFor="inv-email">Add someone by their Google email</label>
             <div className="row"><input id="inv-email" type="email" inputMode="email" autoComplete="off" value={email} onChange={e => setEmail(e.target.value)} placeholder="name@gmail.com" />
               <Btn kind="primary" type="submit" disabled={busy || !email.trim()} onClick={invite}>Add</Btn></div>
+            {msg && msg.at === 'invite' && <div className={'msg ' + (msg.ok ? 'msg-info' : 'msg-err')} role="status">{msg.text}</div>}
             <p className="muted" style={{ marginTop: 6 }}>Check the spelling: a mistyped address just waits, and you can cancel it above. Second Helpings is invite-only for now, so someone new may also need to be added by the person who runs it before they can sign in.</p>
           </form>
           <form onSubmit={rename} className="field">
@@ -413,7 +521,7 @@
             <div className="row"><input id="hh-name" value={name} maxLength={60} onChange={e => setName(e.target.value)} />
               <Btn type="submit" disabled={busy || !name.trim() || name.trim() === household.name} onClick={rename}>Rename</Btn></div>
           </form>
-          {msg && <div className={'msg ' + (msg.ok ? 'msg-info' : 'msg-err')} role="status">{msg.text}</div>}
+          {msg && msg.at !== 'invite' && <div className={'msg ' + (msg.ok ? 'msg-info' : 'msg-err')} role="status">{msg.text}</div>}
           <div style={{ marginTop: 18 }}>
             {!confirmLeave ? <Btn onClick={() => setConfirmLeave(true)} disabled={busy}>Leave this household…</Btn>
               : <div className="msg msg-err">Leave {household.name}? You will no longer see its leftovers. If you are the last person signed in, the household and all its leftovers are deleted.
@@ -468,6 +576,7 @@
     function AboutPanel({ onClose }) {
       return (
         <Sheet title="About Second Helpings" onClose={onClose}>
+          <div style={{ margin: '10px 0' }}><Logo size={64} /></div>
           <p style={{ margin: '8px 0' }}>A shared list of the leftovers in your household's fridge and freezer: what it is, how many portions, who made it, and what to eat first.</p>
           <h3 style={{ margin: '14px 0 4px' }}>About the dates</h3>
           <p style={{ margin: '4px 0' }}>The dates are suggestions that you can change, based on guidance from the US Department of Agriculture (USDA). They are general guidance, not medical advice, and not a guarantee that food is safe.</p>
@@ -507,7 +616,7 @@
       const [tab, setTab] = useState('list');
       const [filter, setFilter] = useState('all');              // all | fridge | freezer | other
       const [histState, setHistState] = useState('idle');       // idle | loading | ready | failed
-      const [form, setForm] = useState(null);                   // null | { id: string | null }
+      const [form, setForm] = useState(null);                   // null | { id: string | null, base: the item as it was when the form opened }
       const [panel, setPanel] = useState(null);                 // null | 'people' | 'account' | 'about' | 'new'
       const [toast, setToast] = useState(null);
       // Items live in a ref so that two quick actions on the same item always start from the latest local copy (a state
@@ -515,6 +624,10 @@
       // server last gave us), rev (local change counter), savedRev (the counter value the server has), inflight.
       const S = useRef({ items: new Map(), chains: new Map(), failed: new Set(), lastLoad: 0, hid: null, hist: 'idle' });
       S.current.hid = activeId; S.current.hist = histState;
+      const dirty = useRef(false), settling = useRef(false);
+      // When an item leaves its place the cards below move up, so a second quick tap would land on different food. Ignore card taps for a moment.
+      const settle = () => { settling.current = true; setTimeout(() => { settling.current = false; }, 450); };
+      const tap = fn => () => { if (!settling.current) fn(); };
       const household = hs && hs.find(h => h.id === activeId);
       const say = (text, undo) => { setToast({ text, undo }); };
       useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), toast.undo ? 7000 : 5000); return () => clearTimeout(t); }, [toast]);
@@ -606,29 +719,52 @@
       const finishPatch = outcome => ({ done: true, outcome, finishedOn: today(), finishedBy: user.id });
       const restorePatch = { done: false, outcome: null, finishedOn: null, finishedBy: null };
       const ateOne = it => it.portions <= 1
-        ? change(it.id, finishPatch('eaten'), `${it.name}: that was the last portion.`, () => ({ ...restorePatch }))
+        ? (settle(), change(it.id, finishPatch('eaten'), `${it.name}: that was the last portion.`, () => ({ ...restorePatch })))
         : change(it.id, { portions: it.portions - 1 }, `${it.name}: ${it.portions - 1} left.`, () => ({ portions: Math.min(99, S.current.items.get(it.id).data.portions + 1) }));
-      const freeze = it => change(it.id, { location: 'freezer', eatBy: suggestEatBy(it.madeOn, 'freezer') }, `${it.name} moved to the freezer.`, before => ({ location: before.location, eatBy: before.eatBy }));
-      const finish = (it, outcome) => change(it.id, finishPatch(outcome), `${it.name} marked ${outcome}.`, () => ({ ...restorePatch }));
+      const freeze = it => { settle(); change(it.id, { location: 'freezer', eatBy: suggestEatBy(it.madeOn, 'freezer') }, `${it.name} moved to the freezer.`, before => ({ location: before.location, eatBy: before.eatBy })); };
+      const finish = (it, outcome) => { settle(); change(it.id, finishPatch(outcome), `${it.name} marked ${outcome}.`, () => ({ ...restorePatch })); };
+      const putBack = it => { settle(); change(it.id, restorePatch, `${it.name} is back on the list.`); };
 
-      async function saveForm(values, conflictV) {
+      // The item as the server has it now, active or finished. Also refreshes what the list shows.
+      async function fetchLatest(id, hidAt) {
+        for (const q of ['', '?done=1']) {
+          const it = (await api('GET', `/households/${hidAt}/leftovers${q}`)).items.find(i => i.id === id);
+          if (it) { S.current.items.set(id, { data: it, v: it.version, rev: 0, savedRev: 0, inflight: false }); force(); return it; }
+        }
+        S.current.items.delete(id); force();
+        throw new ApiError(404, 'not_found');
+      }
+      async function saveForm(values, seenVersion) {            // seenVersion: the other person's version this person has seen and chose to replace
         const id = form.id, hidAt = activeId;
         if (!id) {
           const r = await api('POST', `/households/${hidAt}/leftovers`, toApi({ ...values, done: false }));
           S.current.items.set(r.item.id, { data: r.item, v: r.item.version, rev: 0, savedRev: 0, inflight: false });
           if (r.item.location !== filter) setFilter('all');               // never hide what was just added
-          setForm(null); force(); return;
+          setForm(null); force();
+          say(`${r.item.name} added${r.item.eatBy ? ` · ${r.item.location === 'freezer' ? 'best by' : 'eat by'} ${fmtDate(r.item.eatBy)}` : ''}.`); return;
         }
         await (S.current.chains.get(id) || Promise.resolve());            // let quick actions on this item finish first
-        const e = S.current.items.get(id);
-        const r = await api('PUT', `/households/${hidAt}/leftovers/${id}`, { ...toApi({ ...e.data, ...values, done: false }), version: conflictV || e.v });
-        S.current.items.set(id, { data: r.item, v: r.item.version, rev: 0, savedRev: 0, inflight: false });
-        setForm(null); force();
+        const known = S.current.items.get(id);
+        let theirs = known ? { ...known.data, version: known.v } : await fetchLatest(id, hidAt);
+        for (let attempt = 0; ; attempt++) {
+          const m = mergeEdit(form.base, values, theirs);
+          if ((m.clash.length || m.finished) && theirs.version !== seenVersion) { const x = new ApiError(409, 'conflict'); x.clash = { theirs, parts: m.clash, finished: m.finished }; throw x; }
+          try {
+            const r = await api('PUT', `/households/${hidAt}/leftovers/${id}`, { ...toApi({ ...m.merged, done: false }), version: theirs.version });
+            S.current.items.set(id, { data: r.item, v: r.item.version, rev: 0, savedRev: 0, inflight: false });
+            setForm(null); force();
+            if (m.taken.length) say(`Saved. Someone else had changed ${m.taken.map(p => PART_LABEL[p]).join(' and ')}, and that was kept.`);
+            return;
+          } catch (x) {
+            if (x.status !== 409 || attempt >= 2) throw x;
+            theirs = await fetchLatest(id, hidAt);
+          }
+        }
       }
       async function deleteForm() {
         const id = form.id;
         await (S.current.chains.get(id) || Promise.resolve());
-        const e = S.current.items.get(id);
+        const e = S.current.items.get(id) || { v: form.base.version };
         try { await api('DELETE', `/households/${activeId}/leftovers/${id}?version=${e.v}`); }
         catch (x) { if (x.status !== 404) throw x; }
         S.current.items.delete(id); setForm(null); force();
@@ -654,12 +790,13 @@
 
       const header = (
         <header className="hdr"><div className="hdr-in">
+          <Logo size={32} />
           <h1>{household
             ? <select aria-label="Household" value={activeId} onChange={e => (e.target.value === NEW_HOUSEHOLD ? setPanel('new') : setActiveId(e.target.value))}>
                 {hs.map(h => <option key={h.id} value={h.id}>{h.name}</option>)}
                 <option value={NEW_HOUSEHOLD}>+ New household…</option>
               </select>
-            : <span aria-hidden="true">🍲 Second Helpings</span>}</h1>
+            : <span aria-hidden="true">Second Helpings</span>}</h1>
           {household && <button className="icon-btn" aria-label="People and household settings" onClick={() => setPanel('people')}>👥 {household.members.length}</button>}
           <button className="icon-btn" aria-label="Account" onClick={() => setPanel('account')}>👤</button>
           <button className="icon-btn" aria-label="About and food safety" onClick={() => setPanel('about')}>ℹ️</button>
@@ -673,7 +810,7 @@
             <NewHouseholdForm onCreate={createHousehold} /></Sheet>}
           {panel === 'account' && <AccountPanel user={user} onUserChange={onUserChange} onSignOut={onSignOut} onDeleted={onDeleted} onClose={() => setPanel(null)} />}
           {panel === 'about' && <AboutPanel onClose={() => setPanel(null)} />}
-          {toast && <div className="toast" role="status"><span>{toast.text}</span>{toast.undo && <button onClick={toast.undo}>Undo</button>}</div>}
+          <div className="toast-area" role="status">{toast && <div className="toast"><span>{toast.text}</span>{toast.undo && <button onClick={toast.undo}>Undo</button>}</div>}</div>
         </>
       );
 
@@ -694,18 +831,17 @@
       const history = all.filter(i => i.done).sort((a, b) => (a.finishedOn < b.finishedOn ? 1 : -1));
       const nameOf = id => { if (!id) return null; if (id === user.id) return 'you'; const m = household.members.find(x => x.userId === id); return m ? (m.name || m.email.split('@')[0]) : 'someone who left'; };
       const unsaved = S.current.failed.size > 0;
-      const editing = form && form.id ? S.current.items.get(form.id) : null;
 
       return (
         <>{header}
         <main className="wrap">
-          <div className="tabs" role="tablist">
-            <button className="tab" role="tab" aria-selected={tab === 'list'} onClick={() => setTab('list')}>To eat{loadState === 'ready' ? ` (${active.length})` : ''}</button>
-            <button className="tab" role="tab" aria-selected={tab === 'history'} onClick={() => setTab('history')}>Eaten and binned</button>
+          <div className="tabs" role="group" aria-label="Show">
+            <button className="tab" aria-pressed={tab === 'list'} onClick={() => { settling.current = false; setTab('list'); }}>To eat{loadState === 'ready' ? ` (${active.length})` : ''}</button>
+            <button className="tab" aria-pressed={tab === 'history'} onClick={() => { settling.current = false; setTab('history'); }}>Eaten and binned</button>
           </div>
-          {unsaved && <div className="msg msg-err" role="alert">Some changes are not saved yet. They will be sent again when your connection is back. <Btn small onClick={() => { for (const [id, e] of S.current.items) if (e.rev !== e.savedRev && !e.inflight) queueSave(id); }}>Try now</Btn></div>}
+          {unsaved && <div className="msg msg-err unsaved" role="alert">Some changes are not saved yet. They will be sent again when your connection is back. <Btn small onClick={() => { for (const [id, e] of S.current.items) if (e.rev !== e.savedRev && !e.inflight) queueSave(id); }}>Try now</Btn></div>}
           {tab === 'list' && loadState === 'ready' && places.length > 1 && <div className="chips" role="group" aria-label="Show leftovers in">
-            {[['all', 'All'], ...places].map(([k, label]) => <button key={k} type="button" className="chip" aria-pressed={shownPlace === k} onClick={() => setFilter(k)}>{label} {k === 'all' ? active.length : active.filter(i => i.location === k).length}</button>)}
+            {[['all', 'All'], ...places].map(([k, label]) => <button key={k} type="button" className="chip" aria-pressed={shownPlace === k} onClick={() => { settling.current = false; setFilter(k); }}>{label} {k === 'all' ? active.length : active.filter(i => i.location === k).length}</button>)}
           </div>}
           {tab === 'list' && (loadState === 'loading' ? <div className="spin" role="status" aria-label="Loading" />
             : loadState === 'failed' ? <div className="msg msg-err" role="alert">Could not load the leftovers. Nothing has been lost.
@@ -715,20 +851,20 @@
               const u = urgency(it), who = nameOf(it.madeBy);
               return (
                 <article key={it.id} className="card">
-                  <div className="row" style={{ alignItems: 'flex-start' }}>
-                    <button className="grow" style={{ textAlign: 'left', background: 'none', border: 'none', padding: 0, color: 'inherit' }} onClick={() => setForm({ id: it.id })} aria-label={`Edit ${it.name}`}>
-                      <h3 style={{ overflowWrap: 'anywhere' }}>{it.name}</h3>
-                      <div className="muted">{it.portions} {it.portions === 1 ? 'portion' : 'portions'} · {locLabel(it.location)}</div>
-                      <div className="muted">Made {fmtDate(it.madeOn)}{who ? ` by ${who}` : ''}{it.eatBy ? ` · ${it.location === 'freezer' ? 'best by' : 'eat by'} ${fmtDate(it.eatBy)}` : ''}</div>
-                      {it.notes && <div style={{ marginTop: 4, overflowWrap: 'anywhere' }}>{it.notes}</div>}
-                    </button>
-                    <span className={'badge ' + u.cls}>{u.label}</span>
+                  <div className="card-main">
+                    <div className="row" style={{ alignItems: 'flex-start' }}>
+                      <h3 className="grow"><button className="edit" onClick={tap(() => setForm({ id: it.id, base: { ...it } }))} aria-label={`Edit ${it.name}`}>{it.name}</button></h3>
+                      <span className={'badge ' + u.cls}>{u.label}</span>
+                    </div>
+                    <div className="muted">{it.portions} {it.portions === 1 ? 'portion' : 'portions'} · {locLabel(it.location)}</div>
+                    <div className="muted">Made {fmtDate(it.madeOn)}{who ? ` by ${who}` : ''}{it.eatBy ? ` · ${it.location === 'freezer' ? 'best by' : 'eat by'} ${fmtDate(it.eatBy)}` : ''}</div>
+                    {it.notes && <div style={{ marginTop: 4, overflowWrap: 'anywhere' }}>{it.notes}</div>}
                   </div>
                   <div className="row" style={{ marginTop: 10, flexWrap: 'wrap' }}>
-                    <Btn small kind="primary" onClick={() => ateOne(it)}>{it.portions <= 1 ? 'Ate the last one' : 'Ate one'}</Btn>
-                    {it.portions > 1 && <Btn small onClick={() => finish(it, 'eaten')}>All eaten</Btn>}
-                    <Btn small onClick={() => finish(it, 'binned')}>Bin it</Btn>
-                    {canFreeze(it) && <Btn small onClick={() => freeze(it)}>Freeze</Btn>}
+                    <Btn small kind="primary" aria-label={`${it.portions <= 1 ? 'Ate the last one' : 'Ate one'}, ${it.name}`} onClick={tap(() => ateOne(it))}>{it.portions <= 1 ? 'Ate the last one' : 'Ate one'}</Btn>
+                    {it.portions > 1 && <Btn small aria-label={`All eaten, ${it.name}`} onClick={tap(() => finish(it, 'eaten'))}>All eaten</Btn>}
+                    <Btn small aria-label={`Bin it, ${it.name}`} onClick={tap(() => finish(it, 'binned'))}>Bin it</Btn>
+                    {canFreeze(it) && <Btn small aria-label={`Freeze, ${it.name}`} onClick={tap(() => freeze(it))}>Freeze</Btn>}
                   </div>
                 </article>);
             }))}
@@ -741,14 +877,14 @@
                 <div key={it.id} className="card row">
                   <div className="grow"><h3 style={{ overflowWrap: 'anywhere' }}>{it.name}</h3>
                     <div className="muted">{it.outcome === 'eaten' ? 'Eaten' : 'Binned'} {it.finishedOn && fmtDate(it.finishedOn)}{nameOf(it.finishedBy) ? ` by ${nameOf(it.finishedBy)}` : ''}</div></div>
-                  <Btn small onClick={() => change(it.id, restorePatch)}>Put back</Btn>
+                  <Btn small aria-label={`Put back, ${it.name}`} onClick={tap(() => putBack(it))}>Put back</Btn>
                 </div>))}
             </>)}
         </main>
-        {tab === 'list' && loadState === 'ready' && <Btn kind="primary" className="fab" onClick={() => setForm({ id: null })} aria-label="Add a leftover">+ Add leftovers</Btn>}
-        {form && (form.id ? editing : true) && (
-          <Sheet title={form.id ? 'Edit leftover' : 'Add leftovers'} onClose={() => setForm(null)}>
-            <LeftoverForm key={form.id || 'new'} initial={form.id ? editing.data : null} onSave={saveForm} onDelete={deleteForm} onClose={() => setForm(null)} />
+        {tab === 'list' && loadState === 'ready' && <Btn kind="primary" className="fab" onClick={() => setForm({ id: null })}>+ Add leftovers</Btn>}
+        {form && (
+          <Sheet title={form.id ? 'Edit leftover' : 'Add leftovers'} isDirty={() => dirty.current} onClose={() => setForm(null)}>
+            <LeftoverForm key={form.id || 'new'} initial={form.base || null} dirty={dirty} onSave={saveForm} onDelete={deleteForm} onClose={() => setForm(null)} />
           </Sheet>)}
         {panels}</>
       );

@@ -16,7 +16,8 @@ if (!/^\d{6,}-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(client || '')) fail
 if (!/^https:\/\/[^\s'"<>]+\/$/.test(legal || '')) fail('--legal must be an https address ending in /');
 let html = readFileSync(inFile, 'utf8');
 for (const p of ['__API_BASE__', '__GOOGLE_CLIENT_ID__', '__LEGAL_URL__']) if (!html.includes(`'${p}'`)) fail(`${inFile} has no ${p} placeholder (already filled?)`);
-html = html.replace("'__API_BASE__'", `'${api}'`).replace("'__GOOGLE_CLIENT_ID__'", `'${client}'`).replace("'__LEGAL_URL__'", `'${legal}'`);
+html = html.replace("'__API_BASE__'", `'${api}'`).replace("'__GOOGLE_CLIENT_ID__'", `'${client}'`).replace("'__LEGAL_URL__'", `'${legal}'`)
+  .replaceAll('"__PAGE_URL__', '"' + new URL('..', legal).href);      // the legal folder sits next to the page
 mkdirSync(dirname(outFile), { recursive: true });
 writeFileSync(outFile, html);
 // The home-screen icon files go next to the page.
